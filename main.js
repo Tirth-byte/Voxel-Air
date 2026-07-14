@@ -160,9 +160,11 @@ const GRAB_HOLD = 500;
 const INTENT_HOLD = 500;
 const RESET_HOLD = 1000;
 const ROTATE_HOLD = 1000;
-const pinchThreshold = 0.05;
+const pinchThresholdRatio = 0.38; // Relative threshold ratio (finger distance / hand size)
+const fistThresholdRatio = 0.65;  // Relative threshold ratio for fist detection
 
 function getDist(p1, p2) { return Math.sqrt(Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2) + (p1.z && p2.z ? Math.pow(p1.z - p2.z, 2) : 0)); }
+function getDist2D(p1, p2) { return Math.sqrt(Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2)); }
 
 function onResults(results) {
     bioCtx.clearRect(0, 0, bioCanvas.width, bioCanvas.height);
@@ -217,8 +219,9 @@ function onResults(results) {
     }
 
     if (lHand) {
+        const lHandSize = getDist2D(lHand[0], lHand[9]);
         const fingersCurled = lHand[8].y > lHand[6].y && lHand[12].y > lHand[10].y && lHand[16].y > lHand[14].y && lHand[20].y > lHand[18].y;
-        const isFist = fingersCurled && getDist(lHand[4], lHand[12]) < 0.1;
+        const isFist = fingersCurled && (lHandSize > 0.01 && getDist2D(lHand[4], lHand[12]) < lHandSize * fistThresholdRatio);
         const isPalm = lHand[8].y < lHand[6].y && lHand[12].y < lHand[10].y && lHand[20].y < lHand[18].y;
         const isThumbDown = lHand[4].y > lHand[3].y && lHand[4].y > lHand[17].y && fingersCurled;
         const isThumbUp = lHand[4].y < lHand[3].y && lHand[4].y < lHand[5].y && fingersCurled;
@@ -277,8 +280,9 @@ function onResults(results) {
     }
 
     if (rHand) {
+        const rHandSize = getDist2D(rHand[0], rHand[9]);
         const thumbTip = rHand[4], indexTip = rHand[8], midTip = rHand[12];
-        const pinchingNow = getDist(thumbTip, indexTip) < pinchThreshold;
+        const pinchingNow = rHandSize > 0.01 && getDist2D(thumbTip, indexTip) < rHandSize * pinchThresholdRatio;
         const pointingNow = indexTip.y < rHand[6].y && midTip.y > rHand[10].y;
         const palmOpen = rHand[8].y < rHand[6].y && rHand[12].y < rHand[10].y && rHand[20].y < rHand[18].y;
 
@@ -294,7 +298,8 @@ function onResults(results) {
         let gy = Math.round(localPos.y / gridSize) * gridSize;
         let gz = 0;
 
-        const lPinching = lHand && getDist(lHand[4], lHand[8]) < pinchThreshold;
+        const lHandSize = lHand ? getDist2D(lHand[0], lHand[9]) : 1.0;
+        const lPinching = lHand && (lHandSize > 0.01 && getDist2D(lHand[4], lHand[8]) < lHandSize * pinchThresholdRatio);
 
         if (lPinching && pointingNow && !palmOpen) {
             buildTimer = 0;
